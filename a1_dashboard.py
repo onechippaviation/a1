@@ -219,9 +219,10 @@ def status():
         "firmware": rec.watcher.firmware if rec.watcher else None,
         "configured": bool(rec.cfg["ip"] and rec.cfg["access_code"]),
         "print_start": bool(rec.cfg.get("allow_controls") and rec.cfg.get("allow_print_start")),
-        "health": health(), "banner": banner(), "ai_on": bool(rec.cfg.get("ai_enabled") and rec.cfg.get("groq_key")), "ai_err": guard.err,
+        "health": health(), "banner": banner(), "ai_on": bool(rec.cfg.get("ai_enabled") and rec.cfg.get("gadget_key")), "ai_err": guard.err,
         "ai": guard.last and {"status": guard.last.get("status"), "issue": guard.last.get("issue", ""),
-                              "note": guard.last.get("note", ""), "ago": int(time.time() - guard.last["time"])},
+                              "note": guard.last.get("note", ""), "quality": guard.last.get("quality"),
+                              "ago": int(time.time() - guard.last["time"])},
     }
 
 
@@ -376,9 +377,10 @@ class H(BaseHTTPRequestHandler):
                 self.js({"ip": c["ip"], "serial": c["serial"], "has_code": bool(c["access_code"]),
                          "max_gb": c["max_gb"], "allow_controls": bool(c.get("allow_controls")),
                          "only_while_printing": bool(c["only_while_printing"]),
-                         "has_key": bool(c.get("groq_key")), "ai_enabled": bool(c.get("ai_enabled")),
-                         "ai_model": c.get("ai_model", ""), "default_model": g.DEFAULT_MODEL,
-                         "ai_interval": c.get("ai_interval", 60), "ntfy_topic": c.get("ntfy_topic", ""),
+                         "has_key": bool(c.get("gadget_key")), "ai_enabled": bool(c.get("ai_enabled")),
+                         "ai_interval": c.get("ai_interval", 20),
+                         "ai_warning_confidence": c.get("ai_warning_confidence", 3),
+                         "ai_pause_confidence": c.get("ai_pause_confidence", 3), "ntfy_topic": c.get("ntfy_topic", ""),
                          "ai_autopause": bool(c.get("ai_autopause")),
                          "heartbeat_url": c.get("heartbeat_url", ""), "notify_events": c.get("notify_events", True),
                          "allow_print_start": bool(c.get("allow_print_start"))})
@@ -573,25 +575,32 @@ class H(BaseHTTPRequestHandler):
             serial = str(b.get("serial", "")).strip()
             code = str(b.get("access_code", "")).strip() or rec.cfg["access_code"]
             gb = float(b.get("max_gb", rec.cfg["max_gb"]))
-            key = str(b.get("groq_key", "")).strip() or rec.cfg.get("groq_key", "")
-            model, topic = str(b.get("ai_model", "")).strip(), str(b.get("ntfy_topic", "")).strip()
-            every = int(b.get("ai_interval", 60))
+            key = str(b.get("gadget_key", "")).strip() or rec.cfg.get("gadget_key", "")
+            topic = str(b.get("ntfy_topic", "")).strip()
+            every = int(b.get("ai_interval", 20))
+            warning_confidence = int(b.get("ai_warning_confidence", 3))
+            pause_confidence = int(b.get("ai_pause_confidence", 3))
             hb = str(b.get("heartbeat_url", "")).strip()
-            if (not re.match(r"^[A-Za-z0-9_\-]{0,200}$", key) or not re.match(r"^[A-Za-z0-9_./:\-]{0,80}$", model)
-                    or not re.match(r"^[A-Za-z0-9_\-]{0,64}$", topic) or not 15 <= every <= 3600
+            if (not re.match(r"^[A-Za-z0-9_\-]{0,200}$", key)
+                    or not re.match(r"^[A-Za-z0-9_\-]{0,64}$", topic)
+                    or not 5 <= every <= 3600
+                    or not 1 <= warning_confidence <= 5 or not 1 <= pause_confidence <= 5
                     or not re.match(r"^(https?://\S{4,300})?$", hb)):
                 raise ValueError
             if (not re.match(r"^[A-Za-z0-9.\-]{1,64}$", ip) or not re.match(r"^[A-Za-z0-9]{0,32}$", serial)
                     or not code or len(code) > 64 or not 0 < gb < 100000):
                 raise ValueError
         except (ValueError, TypeError):
-            return self.js({"error": "Check the values: IP, access code, serial and disk size."}, 400)
+            return self.js({"error": "Check the printer details, API key, confidence levels, interval (5–3600 seconds), and disk size."}, 400)
         cfg = r.load_config()
+        cfg.pop("groq_key", None)
+        cfg.pop("ai_model", None)
         cfg.update(ip=ip, access_code=code, serial=serial, max_gb=gb,
                    allow_controls=bool(b.get("allow_controls")),
                    only_while_printing=bool(b.get("only_while_printing")) and bool(serial),
-                   groq_key=key, ai_model=model, ai_interval=every, ntfy_topic=topic,
-                   heartbeat_url=hb, notify_events=bool(b.get("notify_events")),
+                   gadget_key=key, ai_interval=every,
+                   ai_warning_confidence=warning_confidence, ai_pause_confidence=pause_confidence,
+                   ntfy_topic=topic, heartbeat_url=hb, notify_events=bool(b.get("notify_events")),
                    allow_print_start=bool(b.get("allow_print_start")),
                    ai_enabled=bool(b.get("ai_enabled")), ai_autopause=bool(b.get("ai_autopause")))
         r.save_config(cfg)
