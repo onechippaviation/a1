@@ -1,7 +1,67 @@
-#!/usr/bin/env python3
-"""Guard: AI frame checks (Groq), phone alerts (ntfy.sh) and the incident vault.
+    def _raise(self, rec, res, jpeg):
+        folder = Path(rec.cfg["folder"])
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"ALERT_{datetime.now():%Y%m%d_%H%M%S}.jpg"
+        (folder / name).write_bytes(jpeg)
+        self.alert = {"issue": res.get("issue", "Possible print issue"),
+                      "note": res.get("note", ""), "time": time.time()}
+        rec.events.add(f"GADGET ALERT: {self.alert['issue']} - {self.alert['note']} (photo {name})")
 
-* While a print runs, a reduced camera frame is sent to a Groq vision model every
+    def check(self, rec):
+        """Run one Gadget inspection now. Returns (answer, error)."""
+        if not rec.cfg.get("gadget_key"):
+            return None, "Save an OctoEverywhere Gadget API key in Settings first."
+        if rec.latest_jpeg is None:
+            return None, "No camera frame yet."
+        jpeg = rec.latest_jpeg
+        try:
+            small = self.small(jpeg)
+            res = self.ask(rec.cfg, small, rec)
+        except RuntimeError as e:
+            self.err = str(e)
+            if "HTTP 429" in self.err or "rate limit" in self.err.lower():
+                self._next = time.time() + 60
+            return None, self.err
+        except urllib.error.URLError as e:
+            self.err = f"Gadget connection error: {e.reason}"
+            return None, self.err
+        except TimeoutError:
+            self.err = "Gadget request timed out after 90 seconds. Check the network and try again."
+            return None, self.err
+        except Exception as e:
+            self.err = f"{type(e).__name__}: {e}"
+            return None, self.err
+        self.err = ""
+        res["time"] = time.time()
+        self.last = res
+        try:
+            self._log_check(rec, res, small)
+        except OSError:
+            pass
+
+        warning = bool(res.get("warning_suggested"))
+        pause = bool(res.get("pause_suggested"))
+        active = warning or pause
+        if active and not self._warning_active:
+            self._raise(rec, res, jpeg)
+        elif not active and self._warning_active:
+            self.alert = None
+            self._pause_requested = False
+            rec.events.add("Gadget no longer detects an active print issue")
+        self._warning_active = active
+
+        if pause and not self._pause_requested and rec.cfg.get("ai_autopause") and rec.cfg.get("allow_controls"):
+            if rec.watcher and rec.watcher.send(PAUSE):
+                self._pause_requested = True
+                rec.events.add("Auto-paused the print because Gadget recommended a pause")
+        if not pause:
+            self._pause_requested = False
+        return res, ""
+
+#!/usr/bin/env python3
+"""Guard: OctoEverywhere Gadget frame checks, phone alerts and the incident vault.
+
+* While a print runs, a reduced camera frame is sent to a Gadget vision model every
   N seconds. Two "problem" answers in a row raise an alert.
 * An alert, a failed print, a printer error code/HMS alert, or the printer going
   offline mid-print: pushes a phone notification and copies the surrounding video
@@ -57,15 +117,22 @@ class Guard(threading.Thread):
     def __init__(self, get_rec):
         super().__init__(daemon=True)
         self.get_rec = get_rec
-        self.last = None      # latest AI answer
-        self.alert = None     # active AI alert
-        self.incident = None  # latest saved incident
+        self.last = None
+        self.alert = None
+        self.incident = None
         self.err = ""
-        self._bad = self._ok = 0
         self._next = 0.0
         self._last_inc = 0.0
         self._beat = self._warned = self._lowdisk = 0.0
         self._n = 0
+        self._context_key = None
+        self._context_id = None
+        self._process_url = None
+        self._fallback_url = None
+        self._minimum_interval = 5
+        self._recommended_interval = 20
+        self._warning_active = False
+        self._pause_requested = False
 
     # ---------- AI checks ----------
     def run(self):
@@ -83,16 +150,18 @@ class Guard(threading.Thread):
     def _tick(self):
         rec = self.get_rec()
         cfg = rec.cfg
-        if not (cfg.get("ai_enabled") and cfg.get("groq_key")) or rec.latest_jpeg is None:
+        if not (cfg.get("ai_enabled") and cfg.get("gadget_key")) or rec.latest_jpeg is None:
             return
         w = rec.watcher
         known = w is not None and w.gcode_state is not None
-        if known and w.gcode_state not in ("RUNNING", "PREPARE"):
-            return  # only check during prints
-        if time.time() < self._next:
+        state = w.gcode_state if known else None
+        if known and state not in ("RUNNING", "PREPARE", "PAUSE"):
+            if state in ("FINISH", "FAILED", "IDLE"):
+                self._reset_context()
             return
-        every = max(15, int(cfg.get("ai_interval", 60)))
-        self._next = time.time() + (every if known or FAST else every * 3)
+        if state == "PAUSE" or time.time() < self._next:
+            return
+        every = max(5, int(cfg.get("ai_interval", 20)))
         self.check(rec)
 
     def _watchdog(self):
@@ -145,229 +214,123 @@ class Guard(threading.Thread):
         if self._n % 100 == 0:
             hist.write_text("\n".join(hist.read_text().splitlines()[-500:]) + "\n")
 
-    def ask(self, cfg, small):
-        b64 = base64.b64encode(small).decode()
-        model = (cfg.get("ai_model") or DEFAULT_MODEL).strip()
-        body = {
-            "model": model,
-            "temperature": 0,
-            "max_completion_tokens": 512,
-            "response_format": {"type": "json_object"},
-            "messages": [{"role": "user", "content": [
-                {"type": "text", "text": PROMPT},
-                {"type": "image_url", "image_url": {
-                    "url": "data:image/jpeg;base64," + b64
-                }}
-            ]}]
-        }
-        req = urllib.request.Request(GROQ_URL, data=json.dumps(body).encode(), headers={
-            "Authorization": "Bearer " + cfg["groq_key"],
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "A1-Camera-Dashboard/1.0"
-        })
+    def _reset_context(self):
+        self._context_key = None
+        self._context_id = None
+        self._process_url = None
+        self._fallback_url = None
+        self._minimum_interval = 5
+        self._recommended_interval = 20
+        self._warning_active = False
+        self._pause_requested = False
+        self.alert = None
+        self._next = 0.0
+
+    def _ensure_context(self, cfg, rec):
+        w = rec.watcher
+        info = w.info if w else {}
+        state = w.gcode_state if w else None
+        print_key = str(info.get("subtask_id") or info.get("subtask_name") or "active-print")
+        if state in ("FINISH", "FAILED", "IDLE"):
+            self._reset_context()
+        if self._context_key != print_key or not self._process_url:
+            self._reset_context()
+            payload = {
+                "WarningConfidenceLevel": int(cfg.get("ai_warning_confidence", 3)),
+                "PauseConfidenceLevel": int(cfg.get("ai_pause_confidence", 3))
+            }
+            req = urllib.request.Request(
+                "https://gadget-pv1-oeapi.octoeverywhere.com/api/gadget/v1/createcontext",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"X-API-Key": cfg["gadget_key"], "Content-Type": "application/json",
+                         "Accept": "application/json", "User-Agent": "A1-Camera-Dashboard/1.0"},
+                method="POST"
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30) as response:
+                    data = json.load(response)
+            except urllib.error.HTTPError as e:
+                raw = e.read(4096).decode("utf-8", "replace")
+                try:
+                    obj = json.loads(raw)
+                    detail = obj.get("ErrorDetails") or obj.get("ErrorType") or raw
+                except ValueError:
+                    detail = raw or str(e.reason)
+                raise RuntimeError(f"Gadget create-context HTTP {e.code}: {str(detail)[:300]}") from e
+            except urllib.error.URLError as e:
+                raise RuntimeError(f"Gadget connection error creating print context: {e.reason}") from e
+            primary = data.get("ProcessRequestUrl")
+            fallback = data.get("FallbackProcessRequestUrl")
+            if not data.get("ContextId") or not isinstance(primary, str) or not primary.startswith("https://"):
+                raise RuntimeError("Gadget returned an invalid print context. Check the API key and try again.")
+            self._context_key = print_key
+            self._context_id = data["ContextId"]
+            self._process_url = primary
+            self._fallback_url = fallback if isinstance(fallback, str) and fallback.startswith("https://") else None
+
+    def _upload_snapshot(self, url, small):
+        boundary = "----A1Gadget" + os.urandom(12).hex()
+        body = (b"--" + boundary.encode() + b"\r\n"
+                b'Content-Disposition: form-data; name="image"; filename="a1.jpg"\r\n'
+                b"Content-Type: image/jpeg\r\n\r\n" + small +
+                b"\r\n--" + boundary.encode() + b"--\r\n")
+        req = urllib.request.Request(url, data=body, headers={
+            "Content-Type": "multipart/form-data; boundary=" + boundary,
+            "Accept": "application/json", "User-Agent": "A1-Camera-Dashboard/1.0"
+        }, method="POST")
+        with urllib.request.urlopen(req, timeout=90) as response:
+            return json.load(response)
+
+    def ask(self, cfg, small, rec):
+        self._ensure_context(cfg, rec)
         try:
-            with urllib.request.urlopen(req, timeout=90) as response:
-                data = json.load(response)
+            data = self._upload_snapshot(self._process_url, small)
         except urllib.error.HTTPError as e:
-            # Show Groq's actual error message, not just its HTTP status.
-            raw = e.read(4096).decode("utf-8", "replace")
-            try:
-                payload = json.loads(raw)
-                err = payload.get("error", {})
-                detail = err.get("message") or payload.get("message") or raw
-                code = err.get("code")
-            except (ValueError, AttributeError):
-                detail, code = raw or str(e.reason), None
-            detail = re.sub(r"\s+", " ", str(detail)).strip()[:350]
-            suffix = f" ({code})" if code else ""
-            raise RuntimeError(f"Groq HTTP {e.code}{suffix}: {detail}") from e
-
-        choices = data.get("choices") or []
-        if not choices:
-            raise RuntimeError("Groq returned no choices. Check that the selected model is available.")
-        message = choices[0].get("message") or {}
-        content = message.get("content") or ""
-        if isinstance(content, list):
-            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-        content = str(content).strip()
-        try:
-            result = json.loads(content)
-        except ValueError:
-            match = re.search(r"\{.*\}", content, re.S)
-            if not match:
-                raise RuntimeError("Groq replied, but did not return the expected JSON. Try the default vision model.")
-            result = json.loads(match.group(0))
-        if not isinstance(result, dict) or result.get("status") not in ("ok", "problem", "unclear"):
-            raise RuntimeError("Groq returned an invalid AI-check result. Try the default vision model.")
-        return result
-
-    def check(self, rec):
-        """Run one AI check now. Returns (answer, error)."""
-        if not rec.cfg.get("groq_key"):
-            return None, "Save a Groq API key in Settings first."
-        if rec.latest_jpeg is None:
-            return None, "No camera frame yet."
-        jpeg = rec.latest_jpeg
-        try:
-            small = self.small(jpeg)
-            res = self.ask(rec.cfg, small)
-        except RuntimeError as e:
-            self.err = str(e)
-            if "HTTP 429" in self.err:
-                self._next = time.time() + 180
-            return None, self.err
+            if 500 <= e.code < 600 and self._fallback_url:
+                try:
+                    data = self._upload_snapshot(self._fallback_url, small)
+                    self._process_url = self._fallback_url
+                except Exception:
+                    raise
+            else:
+                raw = e.read(4096).decode("utf-8", "replace")
+                try:
+                    obj = json.loads(raw)
+                    detail = obj.get("ErrorDetails") or obj.get("ErrorType") or raw
+                except ValueError:
+                    detail = raw or str(e.reason)
+                raise RuntimeError(f"Gadget HTTP {e.code}: {str(detail)[:300]}") from e
         except urllib.error.URLError as e:
-            self.err = f"Groq connection error: {e.reason}"
-            return None, self.err
-        except TimeoutError:
-            self.err = "Groq request timed out after 90 seconds. Check the network and try again."
-            return None, self.err
-        except Exception as e:
-            self.err = f"{type(e).__name__}: {e}"
-            return None, self.err
-        self.err = ""
-        st, conf = res.get("status"), float(res.get("confidence") or 0)
-        res["time"] = time.time()
-        self.last = res
+            if not self._fallback_url:
+                raise RuntimeError(f"Gadget connection error: {e.reason}") from e
+            try:
+                data = self._upload_snapshot(self._fallback_url, small)
+                self._process_url = self._fallback_url
+            except Exception as fallback_error:
+                raise RuntimeError(f"Gadget primary and fallback connections failed: {fallback_error}") from fallback_error
+
+        timing = data.get("NextProcessIntervalSec") or {}
         try:
-            self._log_check(rec, res, small)
-        except OSError:
-            pass
-        if st == "problem" and conf >= 0.6:
-            self._bad, self._ok = self._bad + 1, 0
-        elif st == "ok":
-            self._ok, self._bad = self._ok + 1, 0
-        if self._bad >= 2 and not self.alert:
-            self._raise(rec, res, jpeg)
-        if self._ok >= 3:
-            self.alert = None
-        return res, ""
+            self._minimum_interval = max(5, int(timing.get("Minimum", 5)))
+            self._recommended_interval = max(self._minimum_interval, int(timing.get("Recommended", 20)))
+        except (TypeError, ValueError):
+            self._minimum_interval, self._recommended_interval = 5, 20
+        configured = max(5, int(cfg.get("ai_interval", 20)))
+        delay = self._recommended_interval if data.get("FasterInspectionSuggested", False) else configured
+        self._next = time.time() + max(delay, self._minimum_interval)
 
-    def _raise(self, rec, res, jpeg):
-        folder = Path(rec.cfg["folder"])
-        folder.mkdir(parents=True, exist_ok=True)
-        name = f"ALERT_{datetime.now():%Y%m%d_%H%M%S}.jpg"
-        (folder / name).write_bytes(jpeg)
-        self.alert = {"issue": res.get("issue", "problem"), "note": res.get("note", ""), "time": time.time()}
-        rec.events.add(f"AI ALERT: {self.alert['issue']} - {self.alert['note']} (photo {name})")
-        if (rec.cfg.get("ai_autopause") and rec.cfg.get("allow_controls")
-                and rec.watcher and rec.watcher.send(PAUSE)):
-            rec.events.add("Auto-paused the print because of the AI alert")
-
-    # ---------- incident vault ----------
-    def report_incident(self, rec, reason, manual=False):
-        if not manual and time.time() - self._last_inc < 600:
-            return  # one automatic vault per 10 minutes
-        t0 = time.time()
-        if not manual:
-            self._last_inc = t0
-        folder = Path(rec.cfg["folder"])
-        vault = folder / "incidents" / f"{datetime.now():%Y%m%d_%H%M%S}"
-        vault.mkdir(parents=True, exist_ok=True)
-        (vault / "reason.txt").write_text(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {reason}\n")
-        self.incident = {"msg": reason, "time": t0, "dir": vault.name}
-        if not manual:
-            notify(rec.cfg, "A1 alert", reason, True)
-        for i in range(2):  # now, then again after the following video files are finished
-            if i:
-                time.sleep(VAULT_DELAY)
-            for f in sorted(folder.glob("A1_*.mp4")) + list(folder.glob("ALERT_*.jpg")):
-                busy = str(f) == rec.current_file and rec.status.startswith("Recording ->")
-                if f.stat().st_mtime >= t0 - 1200 and not busy and not (vault / f.name).exists():
-                    shutil.copy2(f, vault / f.name)
-            if (folder / "events.log").exists():
-                shutil.copy2(folder / "events.log", vault / "events.log")
-            rows = telemetry_csv(folder, 90)
-            if rows:
-                (vault / "telemetry.csv").write_text(rows)
-        dirs = sorted(p for p in (folder / "incidents").iterdir() if p.is_dir())
-        for old in dirs[:-10]:  # keep the 10 newest incidents
-            shutil.rmtree(old, ignore_errors=True)
+        quality = data.get("PrintQuality")
+        warning = bool(data.get("WarningSuggested", False))
+        pause = bool(data.get("PauseSuggested", False))
+        status = "problem" if warning or pause else "ok"
+        note = ("Gadget recommends pausing this print." if pause else
+                "Gadget detected a possible print issue." if warning else
+                (f"Print quality {quality}/10." if isinstance(quality, int) else "No issue currently detected."))
+        return {"status": status, "issue": "Likely print failure" if pause else "Possible print issue" if warning else "",
+                "note": note, "confidence": 1.0 if pause else 0.8 if warning else 1.0,
+                "quality": quality, "warning_suggested": warning, "pause_suggested": pause,
+                "faster_inspection_suggested": bool(data.get("FasterInspectionSuggested", False)),
+                "next_interval_minimum": self._minimum_interval,
+                "next_interval_recommended": self._recommended_interval}
 
 
-# ---------- temperature / speed history ----------
-TCOLS = ["time", "state", "nozzle", "nozzle_target", "bed", "bed_target", "fan", "aux_fan", "speed",
-         "percent", "layer", "wifi"]
-
-
-class Telemetry(threading.Thread):
-    """Every 30 seconds, append the printer's readings to telemetry.csv."""
-
-    def __init__(self, get_rec):
-        super().__init__(daemon=True)
-        self.get_rec = get_rec
-        self.n = 0
-
-    def run(self):
-        while True:
-            time.sleep(30)
-            try:
-                self.sample(self.get_rec())
-            except Exception:
-                pass
-
-    def sample(self, rec):
-        info = rec.watcher.info if rec.watcher else {}
-        if not info:
-            return
-        f = Path(rec.cfg["folder"]) / "telemetry.csv"
-        new = not f.exists()
-        row = [datetime.now().strftime("%Y-%m-%d %H:%M:%S"), info.get("gcode_state", ""),
-               info.get("nozzle_temper", ""), info.get("nozzle_target_temper", ""), info.get("bed_temper", ""),
-               info.get("bed_target_temper", ""), info.get("cooling_fan_speed", ""), info.get("big_fan1_speed", ""),
-               info.get("spd_mag", ""), info.get("mc_percent", ""), info.get("layer_num", ""),
-               info.get("wifi_signal", "")]
-        with open(f, "a", newline="") as fh:
-            wr = csv.writer(fh)
-            if new:
-                wr.writerow(TCOLS)
-            wr.writerow(row)
-        self.n += 1
-        if self.n % 200 == 0:  # keep roughly the last 7 days
-            lines = f.read_text().splitlines()
-            f.write_text("\n".join([lines[0]] + lines[-20000:]) + "\n")
-
-
-def _num(v):
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
-
-
-def read_telemetry(folder, minutes):
-    f, out = Path(folder) / "telemetry.csv", []
-    if not f.exists():
-        return out
-    cut = time.time() - minutes * 60
-    with open(f, newline="") as fh:
-        for row in csv.DictReader(fh):
-            try:
-                t = datetime.strptime(row["time"], "%Y-%m-%d %H:%M:%S").timestamp()
-            except Exception:
-                continue
-            if t >= cut:
-                out.append(dict({"t": t, "state": row.get("state")}, **{k: _num(row.get(k)) for k in TCOLS[2:]}))
-    return out
-
-
-def telemetry_csv(folder, minutes):
-    f = Path(folder) / "telemetry.csv"
-    if not f.exists():
-        return ""
-    cut = (datetime.now() - timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S")
-    lines = f.read_text().splitlines()
-    keep = [ln for ln in lines[1:] if ln[:19] >= cut]
-    return "\n".join([lines[0]] + keep) + "\n" if keep else ""
-
-
-def read_history(folder, n=100):
-    f, out = Path(folder) / "ai_history.jsonl", []
-    if f.exists():
-        for ln in f.read_text().splitlines()[-n:][::-1]:
-            try:
-                out.append(json.loads(ln))
-            except ValueError:
-                pass
-    return out
