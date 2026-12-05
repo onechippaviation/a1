@@ -321,3 +321,119 @@ class Guard(threading.Thread):
         if not pause:
             self._pause_requested = False
         return res, ""
+
+    # ---------- incident vault ----------
+    def report_incident(self, rec, reason, manual=False):
+        if not manual and time.time() - self._last_inc < 600:
+            return  # one automatic vault per 10 minutes
+        t0 = time.time()
+        if not manual:
+            self._last_inc = t0
+        folder = Path(rec.cfg["folder"])
+        vault = folder / "incidents" / f"{datetime.now():%Y%m%d_%H%M%S}"
+        vault.mkdir(parents=True, exist_ok=True)
+        (vault / "reason.txt").write_text(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {reason}\n")
+        self.incident = {"msg": reason, "time": t0, "dir": vault.name}
+        if not manual:
+            notify(rec.cfg, "A1 alert", reason, True)
+        for i in range(2):  # now, then again after the following video files are finished
+            if i:
+                time.sleep(VAULT_DELAY)
+            for f in sorted(folder.glob("A1_*.mp4")) + list(folder.glob("ALERT_*.jpg")):
+                busy = str(f) == rec.current_file and rec.status.startswith("Recording ->")
+                if f.stat().st_mtime >= t0 - 1200 and not busy and not (vault / f.name).exists():
+                    shutil.copy2(f, vault / f.name)
+            if (folder / "events.log").exists():
+                shutil.copy2(folder / "events.log", vault / "events.log")
+            rows = telemetry_csv(folder, 90)
+            if rows:
+                (vault / "telemetry.csv").write_text(rows)
+        dirs = sorted(p for p in (folder / "incidents").iterdir() if p.is_dir())
+        for old in dirs[:-10]:  # keep the 10 newest incidents
+            shutil.rmtree(old, ignore_errors=True)
+
+# ---------- temperature / speed history ----------
+TCOLS = ["time", "state", "nozzle", "nozzle_target", "bed", "bed_target", "fan", "aux_fan", "speed",
+         "percent", "layer", "wifi"]
+
+
+class Telemetry(threading.Thread):
+    """Every 30 seconds, append the printer's readings to telemetry.csv."""
+
+    def __init__(self, get_rec):
+        super().__init__(daemon=True)
+        self.get_rec = get_rec
+        self.n = 0
+
+    def run(self):
+        while True:
+            time.sleep(30)
+            try:
+                self.sample(self.get_rec())
+            except Exception:
+                pass
+
+    def sample(self, rec):
+        info = rec.watcher.info if rec.watcher else {}
+        if not info:
+            return
+        f = Path(rec.cfg["folder"]) / "telemetry.csv"
+        new = not f.exists()
+        row = [datetime.now().strftime("%Y-%m-%d %H:%M:%S"), info.get("gcode_state", ""),
+               info.get("nozzle_temper", ""), info.get("nozzle_target_temper", ""), info.get("bed_temper", ""),
+               info.get("bed_target_temper", ""), info.get("cooling_fan_speed", ""), info.get("big_fan1_speed", ""),
+               info.get("spd_mag", ""), info.get("mc_percent", ""), info.get("layer_num", ""),
+               info.get("wifi_signal", "")]
+        with open(f, "a", newline="") as fh:
+            wr = csv.writer(fh)
+            if new:
+                wr.writerow(TCOLS)
+            wr.writerow(row)
+        self.n += 1
+        if self.n % 200 == 0:  # keep roughly the last 7 days
+            lines = f.read_text().splitlines()
+            f.write_text("\n".join([lines[0]] + lines[-20000:]) + "\n")
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def read_telemetry(folder, minutes):
+    f, out = Path(folder) / "telemetry.csv", []
+    if not f.exists():
+        return out
+    cut = time.time() - minutes * 60
+    with open(f, newline="") as fh:
+        for row in csv.DictReader(fh):
+            try:
+                t = datetime.strptime(row["time"], "%Y-%m-%d %H:%M:%S").timestamp()
+            except Exception:
+                continue
+            if t >= cut:
+                out.append(dict({"t": t, "state": row.get("state")}, **{k: _num(row.get(k)) for k in TCOLS[2:]}))
+    return out
+
+
+def telemetry_csv(folder, minutes):
+    f = Path(folder) / "telemetry.csv"
+    if not f.exists():
+        return ""
+    cut = (datetime.now() - timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S")
+    lines = f.read_text().splitlines()
+    keep = [ln for ln in lines[1:] if ln[:19] >= cut]
+    return "\n".join([lines[0]] + keep) + "\n" if keep else ""
+
+
+def read_history(folder, n=100):
+    f, out = Path(folder) / "ai_history.jsonl", []
+    if f.exists():
+        for ln in f.read_text().splitlines()[-n:][::-1]:
+            try:
+                out.append(json.loads(ln))
+            except ValueError:
+                pass
+    return out
