@@ -211,6 +211,7 @@ class Guard(threading.Thread):
             return json.load(response)
 
     def ask(self, cfg, small, rec):
+        inspection_started = time.time()
         self._ensure_context(cfg, rec)
         try:
             data = self._upload_snapshot(self._process_url, small)
@@ -246,7 +247,10 @@ class Guard(threading.Thread):
             self._minimum_interval, self._recommended_interval = 5, 20
         configured = max(5, int(cfg.get("ai_interval", 20)))
         delay = self._recommended_interval if data.get("FasterInspectionSuggested", False) else configured
-        self._next = time.time() + max(delay, self._minimum_interval)
+        # Schedule from the start of this inspection, not its completion.
+        # If Gadget processing itself takes longer than the interval, wait only
+        # until the current request finishes; never overlap inspections.
+        self._next = max(inspection_started + max(delay, self._minimum_interval), time.time())
 
         quality = data.get("PrintQuality")
         warning = bool(data.get("WarningSuggested", False))
