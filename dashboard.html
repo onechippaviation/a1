@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A1 Combo Dashboard</title>
+<style>
+:root{--bg:#0a0f13;--side:#0d1317;--card:#10181e;--line:#1c2830;--tx:#e8eef2;--mut:#8696a1;--grn:#22c55e;--gd:#0f3a22;--red:#ef4444;--amb:#f59e0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif}
+[hidden]{display:none!important}.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:var(--side);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:6px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:18px;padding-left:6px}
+.logo i{width:34px;height:34px;border-radius:8px;background:var(--grn);display:block}
+nav a{display:flex;gap:12px;align-items:center;padding:11px 14px;border-radius:10px;color:#c5d0d6;text-decoration:none;border:1px solid transparent}
+nav a:hover{background:#141d23}nav a.on{background:var(--gd);border-color:#1f6b3d;color:#fff}
+.me{margin-top:auto;text-align:center;padding-top:20px}.me svg{width:130px;height:110px}.me b{display:block;font-size:20px;margin:6px 0}
+.pill{display:inline-block;padding:5px 14px;border-radius:99px;font-weight:600;font-size:13px;background:var(--gd);color:var(--grn)}.pill.off{background:#3a1717;color:var(--red)}
+.top{display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:16px 24px;border-bottom:1px solid var(--line)}
+.top h1{font-size:20px;margin:0}.top h1 small{display:block;font-size:12px;color:var(--mut);font-weight:400}
+.sep{width:1px;height:34px;background:var(--line)}.sp{flex:1}.mut{color:var(--mut)}.tb{display:flex;gap:10px;align-items:center}
+.tb small{display:block;font-size:12px;color:var(--mut)}.date{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 18px}
+.content{padding:18px 24px}.main{display:grid;grid-template-columns:1.9fr 1fr;gap:16px}.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:10px}.card h2 .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.cam{width:100%;display:block;border-radius:10px;background:#000;aspect-ratio:16/9;object-fit:contain}
+.bar{height:9px;background:#22303a;border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--grn)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row span:first-child{color:var(--mut)}
+.job{display:flex;gap:14px;align-items:center}.thumb{width:92px;height:80px;border-radius:10px;background:#16222a;display:grid;place-items:center;color:var(--grn);flex:none}
+.thumb svg{width:44px;height:44px}.job b{font-size:16px}.big{font-size:20px;font-weight:700}
+.ams{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.slot{border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;font-size:12px}
+.dot{width:30px;height:30px;border-radius:50%;margin:0 auto 6px;border:2px solid #3a4b56}
+.btns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+button,.btn{background:#17222a;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:12px 4px;font:inherit;cursor:pointer;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+button:hover,.btn:hover{background:#1f2e38}.btns svg{width:22px;height:22px}.red{color:var(--red)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.tile{cursor:pointer}
+.tile .th{position:relative;aspect-ratio:16/10;background:#16222a;border-radius:10px;overflow:hidden;border:2px solid transparent}.tile:hover .th{border-color:var(--grn)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .th:after{content:"\25B6\FE0E";position:absolute;inset:0;margin:auto;width:40px;height:40px;border-radius:50%;background:#000a;display:grid;place-items:center;font-size:15px}
+.tile em{position:absolute;right:6px;bottom:6px;background:#000b;border-radius:6px;padding:2px 6px;font-size:12px;font-style:normal;z-index:1}
+.tile b{display:block;margin-top:6px;font-size:13px}.tile small{color:var(--mut)}
+.link{color:#cfe;background:#17222a;border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:12px;text-decoration:none;font-weight:400}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}.field label{color:var(--mut);font-size:13px}
+input[type=text],input[type=password],input[type=number],select{background:#0b1217;color:var(--tx);border:1px solid var(--line);border-radius:9px;padding:11px;font:inherit;width:100%}
+.chk{display:flex;gap:10px;align-items:center;margin-bottom:12px}.save{background:var(--grn);color:#042;font-weight:700;border:0;flex-direction:row;justify-content:center;padding:12px 26px}
+#msg,#smsg{color:var(--amb);min-height:18px;margin-top:10px;font-size:13px}.ev{font:13px ui-monospace,monospace;padding:6px 0;border-bottom:1px solid var(--line)}
+.tl{position:relative;height:46px;background:#0b1217;border:1px solid var(--line);border-radius:8px;cursor:pointer;overflow:hidden}
+.seg{position:absolute;top:14px;height:18px;background:#1d4f7a;display:block}.mk{position:absolute;top:2px;width:3px;height:42px;display:block}
+.mk.bad{background:var(--red)}.mk.go{background:var(--grn)}.mk.ev2{background:#6b7c88}.noplay .th:after{display:none}
+#ov{position:fixed;inset:0;background:#000d;display:none;place-items:center;z-index:9;padding:16px}#ov .box{width:min(900px,100%);background:var(--card);border-radius:14px;padding:14px}
+.pg h2.t{font-size:20px;margin:0 0 14px}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}aside{flex-direction:row;overflow-x:auto;align-items:center;padding:10px}.logo,.me{display:none}nav{display:flex;gap:4px}nav a{white-space:nowrap}.main,.two{grid-template-columns:1fr}.sep{display:none}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="prn" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="6" y="14" width="12" height="7"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r="1"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="sl" viewBox="0 0 24 24"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+<symbol id="drv" viewBox="0 0 24 24"><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M5 12l3-8h8l3 8M7 16h.01"/></symbol>
+<symbol id="glb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+<symbol id="exp" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="cpy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+<symbol id="pau" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+<symbol id="stp" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+<symbol id="snp" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></symbol>
+</defs></svg>
+<div class="layout">
+<aside>
+ <div class="logo"><i></i>A1 Cam</div>
+ <nav>
+  <a href="#dashboard" data-n="dashboard"><svg class="ic"><use href="#dash"/></svg>Dashboard</a>
+  <a href="#live" data-n="live"><svg class="ic"><use href="#play"/></svg>Live View</a>
+  <a href="#recordings" data-n="recordings"><svg class="ic"><use href="#clock"/></svg>Recordings</a>
+  <a href="#prints" data-n="prints"><svg class="ic"><use href="#prn"/></svg>Prints</a>
+  <a href="#settings" data-n="settings"><svg class="ic"><use href="#gear"/></svg>Settings</a>
+  <a href="#server" data-n="server"><svg class="ic"><use href="#wifi"/></svg>HTTP Server</a>
+  <a href="#about" data-n="about"><svg class="ic"><use href="#info"/></svg>About</a>
+ </nav>
+ <div class="me">
+  <svg viewBox="0 0 130 110" fill="none" stroke="#8696a1" stroke-width="3" stroke-linecap="round"><path d="M25 100V20h8v80M97 100V20h8v80M25 38h80"/><rect x="52" y="30" width="26" height="22" rx="4" fill="#1c2830"/><path d="M20 100h90"/><rect x="70" y="72" width="40" height="24" rx="4" stroke="#22c55e"/></svg>
+  <b>A1 Combo</b><span class="pill" id="conn">...</span><div class="mut" style="margin-top:8px;font-size:13px">A1 Combo + AMS</div>
+ </div>
+</aside>
+<div>
+<div class="top">
+ <h1>A1 Combo (Bambu Lab)<small id="sub">A1 Combo + AMS</small></h1>
+ <span class="pill" id="online">...</span><div class="sep"></div>
+ <div class="tb"><svg class="ic" style="color:var(--grn)"><use href="#wifi"/></svg><div><b>HTTP Server</b><small id="url"></small></div></div><div class="sep"></div>
+ <div class="tb"><svg class="ic"><use href="#clock"/></svg><div><b>Uptime</b><small id="up">-</small></div></div>
+ <span class="sp"></span><a class="link" href="/logout">Log out</a><div class="date" id="clock"></div>
+</div>
+<div class="content">
+<div id="alert" class="card" hidden style="border-color:#7f1d1d;background:#2a1215;margin-bottom:16px;display:flex;gap:12px;align-items:center"><div style="flex:1"><b id="al_t"></b><div id="al_x" class="mut"></div></div><button style="padding:8px 14px" onclick="cmd('dismiss')">Dismiss</button></div>
+
+<section class="pg" data-p="dashboard"><div class="main">
+ <div class="col">
+  <div class="card"><h2><svg class="ic"><use href="#cam"/></svg>Live Camera<span class="r"><span class="pill" id="live1">LIVE</span><button style="flex-direction:row;padding:6px 10px;font-size:12px" onclick="saveNow()">Save last 20 min</button><button style="padding:6px" onclick="full('cam1')" title="Fullscreen"><svg class="ic"><use href="#exp"/></svg></button></span></h2>
+   <img class="cam" id="cam1" alt="Live camera"></div>
+  <div class="card"><h2><svg class="ic"><use href="#play"/></svg>Recordings<span class="r"><a class="link" href="#recordings">View All &rarr;</a></span></h2>
+   <div class="tiles" id="t4"><span class="mut">No recordings yet.</span></div></div>
+  <div class="two">
+   <div class="card"><h2><svg class="ic"><use href="#glb"/></svg>HTTP Server<span class="r"><span class="pill">Running</span></span></h2>
+    <div class="row"><span>URL</span><span><a id="url2" style="color:#7dd3fc"></a> <button style="display:inline;padding:4px 8px" onclick="copyUrl()" title="Copy"><svg class="ic"><use href="#cpy"/></svg></button></span></div>
+    <div class="row"><span>Port</span><span id="port">-</span></div></div>
+   <div class="card"><h2><svg class="ic"><use href="#drv"/></svg>Storage (Recordings)</h2>
+    <div class="big" id="stor">-</div><div class="bar"><i id="sbar" style="width:0"></i></div><div class="mut" id="spct"></div></div>
+  </div>
+ </div>
+ <div class="col">
+  <div class="card"><h2><svg class="ic"><use href="#cube"/></svg>Print Status<span class="r"><span class="pill" id="state">-</span></span></h2>
+   <div class="job"><div class="thumb"><svg class="ic"><use href="#cube"/></svg></div><div style="flex:1"><b id="job">-</b>
+    <div class="bar"><i id="pbar" style="width:0"></i></div><div class="mut" id="rem">-</div><div class="mut" id="lay">-</div></div><div class="big" id="pct">-</div></div></div>
+  <div class="card"><h2>AMS (4 Slots)</h2><div class="ams" id="ams"><span class="mut">No data</span></div></div>
+  <div class="card"><h2>AI Monitor<span class="r"><span class="pill" id="ai_pill">Off</span></span></h2><div class="mut" id="ai_txt">Turn on in Settings</div></div>
+  <div class="card"><h2><svg class="ic"><use href="#sl"/></svg>Controls</h2><div class="btns">
+   <button id="bpause" onclick="pauseBtn()"><svg class="ic"><use href="#pau"/></svg><span>Pause</span></button>
+   <button onclick="stopPrint()"><svg class="ic"><use href="#stp"/></svg>Stop</button>
+   <a class="btn" href="/snapshot.jpg" download><svg class="ic"><use href="#snp"/></svg>Snapshot</a>
+   <button id="brec" onclick="toggleRec()"><svg class="ic red"><use href="#rec"/></svg><span>Record</span></button>
+   <button onclick="toggleLight()"><svg class="ic"><use href="#gear"/></svg>Lights</button></div><div id="msg"></div></div>
+  <div class="card"><h2><svg class="ic"><use href="#info"/></svg>Printer Info</h2>
+   <div class="row"><span>Model</span><span>Bambu Lab A1 Combo</span></div>
+   <div class="row"><span>Firmware</span><span id="fw">-</span></div>
+   <div class="row"><span>Build Volume</span><span>256 &times; 256 &times; 256 mm</span></div>
+   <div class="row"><span>Nozzle</span><span id="nd">-</span></div>
+   <div class="row"><span>Bed Temp</span><span id="bed">-</span></div>
+   <div class="row"><span>Nozzle Temp</span><span id="noz">-</span></div></div>
+  <div class="card"><h2>Temperatures<span class="r"><select id="trng" style="width:auto" onchange="drawTemps()"><option value="30">30 min</option><option value="120" selected>2 hours</option><option value="1440">24 hours</option></select></span></h2><canvas id="tc" style="width:100%;height:130px"></canvas><div class="mut" style="font-size:12px">Nozzle red, bed blue, dashed = target</div></div>
+  <div class="card"><h2>Health (Aspire)</h2><div id="hl" class="mut">Loading...</div></div>
+ </div>
+</div></section>
+
+<section class="pg" data-p="live" hidden><div class="card"><h2><svg class="ic"><use href="#cam"/></svg>Live View<span class="r"><button style="padding:6px" onclick="full('cam2')"><svg class="ic"><use href="#exp"/></svg></button></span></h2><img class="cam" id="cam2" alt="Live camera"></div></section>
+<section class="pg" data-p="recordings" hidden><h2 class="t">Recordings</h2>
+ <div class="card" style="margin-bottom:16px"><h2>Export for Bambu Lab</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="mut">Last</span><select id="exm" style="width:auto"><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="360">6 hours</option><option value="1440">24 hours</option></select><a class="btn" style="flex-direction:row;padding:10px 16px" href="/api/export?minutes=60" onclick="this.href='/api/export?minutes='+$('exm').value" download>Download zip</a><span class="mut">Videos + event log + temperature history</span></div></div>
+ <div class="card" style="margin-bottom:16px"><h2>Timeline<span class="r"><select id="tlr" style="width:auto" onchange="renderTimeline()"><option value="6">6 hours</option><option value="24" selected>24 hours</option></select></span></h2><div class="tl" id="tl" onclick="tlClick(event)"></div><div class="mut" style="margin-top:6px;font-size:12px">Blue = recorded video. Green = print started, red = alert or error, grey = other events. Click to play from that moment.</div></div>
+ <div class="card"><div class="tiles" id="tall"></div></div></section>
+<section class="pg" data-p="prints" hidden><h2 class="t">Start a print</h2>
+ <div class="card" style="margin-bottom:16px;max-width:760px">
+  <div id="ps_off" class="mut">Starting prints from the website is switched off. To turn it on: put the printer in LAN-only mode with Developer Mode, then tick "Allow printer controls" and "Allow starting prints" in Settings.</div>
+  <div id="ps_on" hidden>
+   <p class="mut" style="margin-top:0">In Bambu Studio, slice your model and choose Export plate sliced file (.gcode.3mf). The printer needs an SD card inserted.</p>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="file" id="ps_file" accept=".3mf" style="width:auto"><button style="flex-direction:row;padding:10px 16px" onclick="psUpload()">Upload</button></div>
+   <div id="ps_info" hidden style="margin-top:14px"><b id="ps_name"></b><div id="ps_fil" style="margin:8px 0"></div>
+    <label class="chk"><input type="checkbox" id="ps_ams" checked> Use the AMS</label>
+    <label class="chk"><input type="checkbox" id="ps_lvl" checked> Auto bed leveling</label>
+    <label class="chk"><input type="checkbox" id="ps_flow" checked> Flow calibration</label>
+    <label class="chk"><input type="checkbox" id="ps_tl"> Timelapse</label>
+    <div class="field"><label>Build plate</label><select id="ps_bed"><option value="auto">Auto</option><option value="textured_plate">Textured PEI plate</option><option value="cool_plate">Smooth plate</option></select></div>
+    <div style="border-top:1px solid var(--line);padding-top:12px;margin-top:6px">
+    <label class="chk"><input type="checkbox" class="pck"> The build plate is clear and the correct plate is installed</label>
+    <label class="chk"><input type="checkbox" class="pck"> The filament is loaded and matches the slots I picked</label>
+    <label class="chk"><input type="checkbox" class="pck"> I can watch the printer, or the camera, while it starts</label></div>
+    <button class="save" onclick="psStart()">Start print</button></div>
+   <div id="ps_msg" style="color:var(--amb);margin-top:10px;font-size:13px"></div></div></div>
+ <h2 class="t">Saved incidents</h2><div class="card" id="incs" style="margin-bottom:16px"><span class="mut">None yet.</span></div><h2 class="t">Print and error log</h2><div class="card" id="evs">Loading...</div><h2 class="t" style="margin-top:16px">AI check history</h2><div class="card"><div class="tiles noplay" id="aih"><span class="mut">No checks yet.</span></div></div></section>
+
+<section class="pg" data-p="settings" hidden><h2 class="t">Settings</h2><div class="card" style="max-width:560px">
+ <div class="field"><label>Printer IP address</label><input type="text" id="s_ip" placeholder="192.168.1.50"></div>
+ <div class="field"><label>Access code</label><input type="password" id="s_code" placeholder="(leave empty to keep the current one)"></div>
+ <div class="field"><label>Serial number</label><input type="text" id="s_serial" placeholder="needed for print status, AMS and controls"></div>
+ <div class="field"><label>Max disk space for recordings (GB)</label><input type="number" id="s_gb" min="1"></div>
+ <label class="chk"><input type="checkbox" id="s_ctl"> Allow printer controls (Pause, Stop, Lights)</label>
+ <label class="chk"><input type="checkbox" id="s_ps"> Allow starting prints from the website (needs printer controls on, plus LAN-only mode with Developer Mode)</label>
+ <label class="chk"><input type="checkbox" id="s_only"> Only record while printing (needs serial number)</label>
+ <h2 style="font-size:16px;margin:18px 0 12px">AI monitor and alerts</h2>
+ <label class="chk"><input type="checkbox" id="s_ai"> Check the camera with AI during prints</label>
+ <div class="field"><label>Groq API key</label><input type="password" id="s_key" placeholder="gsk_..."></div>
+ <div class="field"><label>AI model</label><input type="text" id="s_model"></div>
+ <div class="field"><label>Seconds between checks (15 or more)</label><input type="number" id="s_int" min="15"></div>
+ <div class="field"><label>Phone notification topic (ntfy.sh)</label><input type="text" id="s_ntfy" placeholder="long random name, like a1-print-x7k29q"></div>
+ <label class="chk"><input type="checkbox" id="s_pause"> Pause the print automatically on an AI alert (needs printer controls)</label>
+  <div class="field"><label>Heartbeat URL (optional, from healthchecks.io - it alerts you if the Aspire goes silent)</label><input type="text" id="s_hb" placeholder="https://hc-ping.com/..."></div>
+ <label class="chk"><input type="checkbox" id="s_ev"> Also notify me when a print starts, pauses or finishes</label>
+ <div style="display:flex;gap:10px;margin-bottom:14px"><button style="flex-direction:row;padding:10px 14px" onclick="testAI()">Test AI now</button><button style="flex-direction:row;padding:10px 14px" onclick="testNotify()">Test notification</button></div>
+ <button class="save" onclick="saveSettings()">Save and reconnect</button><div id="smsg"></div>
+ <p class="mut">On the printer: Settings &rarr; Network shows the IP and access code. Turn on LAN Mode Liveview there too.</p></div>
+ <div class="card" style="max-width:560px;margin-top:16px"><h2>Change password</h2>
+ <div class="field"><label>Current password</label><input type="password" id="pw0" autocomplete="current-password"></div>
+ <div class="field"><label>New password (at least 8 characters)</label><input type="password" id="pw1" autocomplete="new-password"></div>
+ <div class="field"><label>Repeat new password</label><input type="password" id="pw2" autocomplete="new-password"></div>
+ <button class="save" onclick="changePw()">Change password</button><div id="pmsg" style="color:var(--amb);margin-top:10px;font-size:13px"></div></div></section>
+<section class="pg" data-p="server" hidden><h2 class="t">HTTP Server</h2><div class="card" style="max-width:560px">
+ <div class="row"><span>Address</span><b id="url3"></b></div><div class="row"><span>Access</span><span>Only devices signed in to your Tailscale</span></div>
+ <button style="margin-top:12px;flex-direction:row;justify-content:center" onclick="copyUrl()"><svg class="ic"><use href="#cpy"/></svg>Copy address</button></div></section>
+<section class="pg" data-p="about" hidden><h2 class="t">About</h2><div class="card" style="max-width:560px">
+ <p>A1 Cam records your Bambu Lab A1 camera around the clock and shows it here. Videos are saved in short files, and the oldest are deleted when the disk limit is reached.</p>
+ <p class="mut">Download any recording and send it to Bambu Lab if something goes wrong. The Prints page keeps a log of print states and printer errors that you can send with it.</p></div></section>
+
+</div></div></div>
+<div id="ov"><div class="box"><img class="cam" id="plimg" alt="Playback"><canvas class="cam" id="plcv" hidden></canvas><div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button id="plpp" style="padding:8px 14px" onclick="togglePause()">Pause</button><input type="range" id="plsl" min="0" max="100" value="0" style="flex:1"><span class="mut" id="pltm">0:00</span></div><div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+ <span class="mut">Speed</span><select id="spd" style="width:auto"><option>1</option><option selected>4</option><option>8</option><option>16</option></select>
+ <a class="btn" id="dl" style="flex-direction:row;padding:9px 16px" download>Download</a><span class="sp"></span><button style="padding:9px 16px" onclick="closePl()">Close</button></div></div></div>
+<script>
+const $=id=>document.getElementById(id);let S={},R=[],E=[],light=false;
+const gb=b=>(b/1e9).toFixed(1)+" GB",mb=b=>(b/1e6).toFixed(0)+" MB";
+const dur=s=>s>=3600?Math.floor(s/3600)+"h "+Math.floor(s%3600/60)+"m":Math.floor(s/60)+"m "+s%60+"s";
+const NAMES={RUNNING:"Printing",PAUSE:"Paused",PREPARE:"Preparing",FINISH:"Finished",IDLE:"Idle",FAILED:"Failed"};
+const say=t=>{const m=$("msg");m.textContent=t;setTimeout(()=>{if(m.textContent==t)m.textContent=""},6000)};
+async function post(p,b){const r=await fetch(p,{method:"POST",body:JSON.stringify(b)});return r.json()}
+async function cmd(c){try{const j=await post("/api/cmd",{cmd:c});say(j.ok?"Sent: "+c:(j.error||"Failed"));return j.ok}catch(e){say("Request failed")}}
+const pauseBtn=()=>cmd(S.state==="PAUSE"?"resume":"pause");
+const stopPrint=()=>{if(confirm("Stop the current print? This cannot be undone."))cmd("stop")};
+const toggleLight=()=>{light=!light;cmd(light?"light_on":"light_off")};
+async function toggleRec(){await cmd(S.enabled?"record_off":"record_on");tick()}
+const full=id=>{const e=$(id);(e.requestFullscreen||e.webkitRequestFullscreen||(()=>{})).call(e)};
+const copyUrl=()=>{navigator.clipboard&&navigator.clipboard.writeText(location.origin)};
+const fmt=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+let P={},pt=null,drag=false;
+const pos=()=>Math.min(P.secs,P.base+(Date.now()-P.t0)/1000*P.spd);
+function stream(){P.spd=+$("spd").value;P.t0=Date.now();P.paused=false;$("plcv").hidden=true;$("plimg").hidden=false;
+ $("plimg").src="/play/"+P.name+"?speed="+P.spd+"&start="+P.base+"&_="+Date.now();$("plpp").textContent="Pause"}
+function play(n,secs,start){P={name:n,secs:secs||0,base:start||0};$("ov").style.display="grid";$("dl").href="/video/"+n;$("plsl").max=Math.max(1,P.secs);$("plsl").value=P.base;stream();
+ if(!pt)pt=setInterval(()=>{if(!P.name||P.paused||drag)return;const p=pos();$("plsl").value=p;$("pltm").textContent=fmt(p)+" / "+fmt(P.secs)},500)}
+function togglePause(){if(!P.name)return;if(P.paused){stream();return}P.base=pos();const im=$("plimg"),c=$("plcv");
+ try{c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);c.hidden=false;im.hidden=true}catch(e){}
+ im.removeAttribute("src");P.paused=true;$("plpp").textContent="Play"}
+function tlClick(ev){const el=$("tl"),span=+$("tlr").value*3600,t=Date.now()/1000-span+(ev.clientX-el.getBoundingClientRect().left)/el.clientWidth*span;
+ const r=R.find(r=>r.ts<=t&&t<=r.ts+r.secs);if(r)play(r.name,r.secs,Math.max(0,t-r.ts));else alert("No recording at that time.")}
+function renderTimeline(){const el=$("tl");if(!el)return;const span=+$("tlr").value*3600,from=Date.now()/1000-span,pc=t=>(t-from)/span*100;
+ let h=R.filter(r=>r.ts+r.secs>from).map(r=>{const l=Math.max(0,pc(r.ts));return `<i class="seg" style="left:${l}%;width:${Math.max(.3,pc(r.ts+r.secs)-l)}%"></i>`}).join("");
+ h+=E.filter(e=>e.t>from).map(e=>{const bad=/ALERT|FAILED|HMS|error|offline|froze/i.test(e.msg),go=/-> RUNNING/.test(e.msg);
+  return `<b class="mk ${bad?"bad":go?"go":"ev2"}" style="left:${pc(e.t)}%" title="${e.msg.replace(/["<>&]/g,"")}"></b>`}).join("");el.innerHTML=h}
+async function saveNow(){if(!confirm("Save the last 20 minutes of footage as a protected incident?"))return;const j=await post("/api/cmd",{cmd:"save_now"});say(j.ok?"Saved. Find it on the Prints page.":(j.error||"Failed"))}
+async function drawTemps(){const c=$("tc");if(!c)return;let d=[];try{d=await (await fetch("/api/telemetry?minutes="+$("trng").value)).json()}catch(e){return}
+ const w=c.width=Math.max(300,c.clientWidth*2),h=c.height=260,x=c.getContext("2d");x.clearRect(0,0,w,h);x.font="20px system-ui";
+ if(d.length<2){x.fillStyle="#8696a1";x.fillText("Collecting data (needs the serial number)...",10,40);return}
+ const t0=d[0].t,t1=d[d.length-1].t,keys=[["nozzle","#ef4444",0],["nozzle_target","#ef4444",1],["bed","#38bdf8",0],["bed_target","#38bdf8",1]];
+ let mx=50;d.forEach(r=>keys.forEach(k=>{const v=r[k[0]];if(v!=null&&v>mx)mx=v}));mx=Math.ceil(mx/50)*50;
+ x.strokeStyle="#1c2830";x.fillStyle="#8696a1";for(let v=0;v<=mx;v+=50){const y=h-24-(v/mx)*(h-40);x.beginPath();x.moveTo(44,y);x.lineTo(w,y);x.stroke();x.fillText(v,2,y+6)}
+ keys.forEach(k=>{x.strokeStyle=k[1];x.setLineDash(k[2]?[8,8]:[]);x.lineWidth=2;x.beginPath();let f=1;
+  d.forEach(r=>{const v=r[k[0]];if(v==null)return;const px=44+(r.t-t0)/(t1-t0||1)*(w-54),py=h-24-(v/mx)*(h-40);f?x.moveTo(px,py):x.lineTo(px,py);f=0});x.stroke()});x.setLineDash([])}
+async function loadAI(){try{const l=await (await fetch("/api/ai_history")).json();
+ $("aih").innerHTML=l.length?l.map(x=>`<div class="tile" onclick="window.open('/aicheck/${x.img}')"><div class="th"><img loading="lazy" src="/aicheck/${x.img}" alt=""></div><b style="color:${x.status==="problem"?"var(--red)":"inherit"}">${x.status==="ok"?"Looks normal":(x.issue||x.status)}</b><small>${new Date(x.t*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})} \u00b7 ${(x.note||"").replace(/[<>&"]/g,"")}</small></div>`).join(""):'<span class="mut">No checks yet.</span>'}catch(e){}}
+let PS={};
+async function psUpload(){const f=$("ps_file").files[0],m=$("ps_msg");if(!f){m.textContent="Choose a file first.";return}
+ const nm=f.name.replace(/[^A-Za-z0-9._-]/g,"_");m.textContent="Uploading...";
+ try{const j=await (await fetch("/api/print/upload",{method:"POST",headers:{"X-Filename":nm},body:f})).json();
+  if(!j.ok){m.textContent=j.error||"Failed";return}
+  PS=j;$("ps_name").textContent=j.name;const fl=j.filaments.length?j.filaments:[{id:1,type:"",color:""}];
+  $("ps_fil").innerHTML=fl.map(x=>`<div class="row"><span>Filament ${x.id} ${x.type}</span><select data-fid="${x.id}" style="width:auto">${[0,1,2,3].map(i=>`<option value="${i}"${i===x.id-1?" selected":""}>AMS slot ${i+1}${S.ams&&S.ams[i]&&S.ams[i].type?" ("+S.ams[i].type+")":""}</option>`).join("")}</select></div>`).join("");
+  $("ps_info").hidden=false;m.textContent="Uploaded. Check the options, tick the safety checks, then start."}catch(e){m.textContent="Upload failed"}}
+async function psStart(){const m=$("ps_msg"),checks=[...document.querySelectorAll(".pck")].filter(c=>c.checked).length;
+ if(checks<3){m.textContent="Tick all three safety checks first.";return}
+ if(!confirm("Start printing "+PS.name+" now?"))return;
+ const mapping={};document.querySelectorAll("#ps_fil select").forEach(s=>mapping[s.dataset.fid]=+s.value);m.textContent="Sending to the printer...";
+ try{const j=await post("/api/print/start",{name:PS.name,mapping,use_ams:$("ps_ams").checked,bed_leveling:$("ps_lvl").checked,flow_cali:$("ps_flow").checked,timelapse:$("ps_tl").checked,bed_type:$("ps_bed").value,checks});
+  m.textContent=j.ok?"The printer accepted the job ("+j.state+"). Watch it start.":(j.error||"Failed");if(j.ok)document.querySelectorAll(".pck").forEach(c=>c.checked=false)}catch(e){m.textContent="Request failed"}}
+async function changePw(){const m=$("pmsg");if($("pw1").value!==$("pw2").value){m.textContent="The new passwords do not match.";return}
+ try{const j=await post("/api/password",{current:$("pw0").value,new:$("pw1").value});m.textContent=j.ok?"Password changed.":(j.error||"Failed");if(j.ok){["pw0","pw1","pw2"].forEach(i=>$(i).value="")}}catch(e){m.textContent="Request failed"}}
+function closePl(){$("plimg").removeAttribute("src");$("ov").style.display="none";P={}}
+$("spd").onchange=()=>{if(P.name&&!P.paused){P.base=pos();stream()}};
+$("plsl").oninput=()=>{drag=true;$("pltm").textContent=fmt(+$("plsl").value)+" / "+fmt(P.secs)};
+$("plsl").onchange=()=>{drag=false;if(P.name){P.base=+$("plsl").value;stream()}};
+const tile=x=>`<div class="tile" onclick="play('${x.name}',${x.secs})"><div class="th">${x.thumb?`<img loading="lazy" src="/thumb/${x.name.replace(".mp4",".jpg")}" alt="">`:""}<em>${dur(x.secs)}</em></div><b>${x.start}</b><small>${mb(x.size)}</small></div>`;
+function route(){const p=(location.hash||"#dashboard").slice(1);const ok=document.querySelector(`section[data-p="${p}"]`)?p:"dashboard";
+ document.querySelectorAll("section.pg").forEach(s=>s.hidden=s.dataset.p!==ok);
+ document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.n===ok));
+ ["cam1","cam2"].forEach(id=>{const want=(id==="cam1"&&ok==="dashboard")||(id==="cam2"&&ok==="live");
+  if(want&&!$(id).getAttribute("src"))$(id).src="/stream.mjpg";if(!want)$(id).removeAttribute("src")});
+ if(ok==="settings")loadSettings();if(ok==="prints"){loadEvents();loadIncidents();loadAI()}if(ok==="recordings")loadEvents();if(ok==="dashboard")drawTemps();renderRecs()}
+function renderRecs(){$("t4").innerHTML=R.length?R.slice(0,4).map(tile).join(""):'<span class="mut">No recordings yet.</span>';
+ $("tall").innerHTML=R.length?R.map(tile).join(""):'<span class="mut">No recordings yet.</span>';renderTimeline()}
+async function tick(){try{const rs=await fetch("/api/status");if(rs.status===401){location.href="/login";return}S=await rs.json()}catch(e){$("online").className="pill off";$("online").textContent="Dashboard offline";return}
+ const on=S.recording||S.has_status;$("online").className="pill"+(on?"":" off");$("online").textContent=on?"Online":"Offline";
+ $("conn").className="pill"+(S.recording?"":" off");$("conn").textContent=S.recording?"Connected":"Not connected";
+ $("live1").className="pill"+(S.recording?"":" off");$("live1").textContent=S.recording?"LIVE":"OFFLINE";
+ $("up").textContent=dur(S.uptime);$("sub").textContent=S.configured?"A1 Combo + AMS":"Open Settings to add your printer";
+ const st=S.state;$("state").textContent=st?(NAMES[st]||st):"No data";$("state").className="pill"+(st==="FAILED"?" off":"");
+ $("job").textContent=S.job||(S.has_status?"No active job":"Add the serial number in Settings");
+ const p=S.percent;$("pbar").style.width=(p||0)+"%";$("pct").textContent=p==null?"-":p+"%";
+ if(S.remaining!=null){const e=new Date(Date.now()+S.remaining*6e4);$("rem").textContent="Remaining: "+S.remaining+" min \u00b7 ETA "+e.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}else $("rem").textContent="Remaining: -";
+ $("lay").textContent="Layer: "+(S.layer!=null?S.layer+" / "+S.layers:"-");
+ $("bpause").querySelector("span").textContent=st==="PAUSE"?"Resume":"Pause";
+ $("brec").querySelector("span").textContent=S.enabled?"Record":"Resume rec";
+ $("alert").hidden=!S.banner;if(S.banner){$("al_t").textContent=S.banner.title;$("al_x").textContent=S.banner.text}
+ const a=S.ai,ap=$("ai_pill");ap.textContent=!S.ai_on?"Off":(S.banner&&S.banner.ai?"Alert":"Watching");ap.className="pill"+(S.banner&&S.banner.ai?" off":"");
+ $("ai_txt").textContent=S.ai_err?"Error: "+S.ai_err:a?(a.status==="ok"?"Looks normal":(a.issue||a.status))+(a.note?" - "+a.note:"")+" ("+dur(a.ago)+" ago)":(S.ai_on?"Waiting for a print to check...":"Turn on in Settings");
+ const hl=S.health,wn=[];if(hl){if(hl.frame_age!=null&&S.recording&&hl.frame_age>60)wn.push("Camera feed looks frozen");if(hl.cpu_temp!=null&&hl.cpu_temp>80)wn.push("Aspire is running hot");if(hl.disk_free<2e9)wn.push("Aspire disk almost full");
+ $("hl").innerHTML=`<div class="row"><span>CPU</span><span>${hl.cpu_temp!=null?Math.round(hl.cpu_temp)+" \u00b0C":"-"} \u00b7 load ${hl.load.toFixed(2)}</span></div><div class="row"><span>Memory free</span><span>${hl.mem_free!=null?hl.mem_free+"%":"-"}</span></div><div class="row"><span>Last camera frame</span><span>${hl.frame_age!=null?Math.round(hl.frame_age)+" s ago":"-"}</span></div><div class="row"><span>Disk free</span><span>${gb(hl.disk_free)}</span></div>`+(wn.length?`<div style="color:var(--amb);margin-top:8px">${wn.join(" \u00b7 ")}</div>`:`<div style="color:var(--grn);margin-top:8px">All good</div>`)}
+ $("ps_off").hidden=!!S.print_start;$("ps_on").hidden=!S.print_start;
+ $("fw").textContent=S.firmware||"-";$("nd").textContent=S.nozzle_d?S.nozzle_d+" mm":"-";
+ $("bed").textContent=S.bed!=null?Math.round(S.bed)+" \u00b0C":"-";$("noz").textContent=S.nozzle!=null?Math.round(S.nozzle)+" \u00b0C":"-";
+ $("stor").textContent=gb(S.used)+" / "+gb(S.total);const pc=S.used/S.total*100;$("sbar").style.width=Math.min(100,pc)+"%";$("spct").textContent=pc.toFixed(1)+"% \u00b7 limit "+gb(S.limit)+" \u00b7 "+gb(S.free)+" free";
+ if(S.ams.length)$("ams").innerHTML=S.ams.map((t,i)=>`<div class="slot"><div class="dot" style="background:${/^[0-9a-fA-F]{6}$/.test(t.color)?"#"+t.color:"transparent"}"></div>${i+1}<br>${t.type||"Empty"}</div>`).join("")}
+async function recs(){try{R=await (await fetch("/api/recordings")).json();renderRecs()}catch(e){}}
+async function loadEvents(){try{const l0=await (await fetch("/api/events")).json();E=l0;renderTimeline();const l=l0.map(o=>new Date(o.t*1000).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"})+"  "+o.msg);$("evs").innerHTML=l.length?l.map(x=>`<div class="ev">${x.replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]))}</div>`).join(""):'<span class="mut">Nothing logged yet.</span>'}catch(e){}}
+async function loadIncidents(){try{const l=await (await fetch("/api/incidents")).json();
+ $("incs").innerHTML=l.length?l.map(i=>`<div class="ev"><b>${i.dir.replace(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2}).*/,"$1-$2-$3 $4:$5")}</b><br>${i.reason.replace(/[<>&]/g,"")}<br>${i.files.map(f=>`<a style="color:#7dd3fc" href="/incident/${i.dir}/${f.name}" download>${f.name}</a> (${mb(f.size)})`).join("<br>")}</div>`).join(""):'<span class="mut">None yet.</span>'}catch(e){}}
+async function testAI(){const m=$("smsg");m.textContent="Asking the AI (save first if you just changed the key)...";try{const j=await post("/api/cmd",{cmd:"test_ai"});m.textContent=j.ok?"AI says: "+j.result.status+" - "+(j.result.note||""):(j.error||"Failed")}catch(e){m.textContent="Request failed"}}
+async function testNotify(){const m=$("smsg");try{const j=await post("/api/cmd",{cmd:"test_notify"});m.textContent=j.ok?"Sent. Check your phone.":(j.error||"Failed")}catch(e){m.textContent="Request failed"}}
+async function loadSettings(){try{const s=await (await fetch("/api/settings")).json();$("s_ip").value=s.ip;$("s_serial").value=s.serial;$("s_gb").value=s.max_gb;
+ $("s_ctl").checked=s.allow_controls;$("s_only").checked=s.only_while_printing;$("s_ai").checked=s.ai_enabled;$("s_ps").checked=s.allow_print_start;$("s_hb").value=s.heartbeat_url;$("s_ev").checked=s.notify_events;$("s_model").value=s.ai_model;$("s_model").placeholder=s.default_model;$("s_int").value=s.ai_interval;$("s_ntfy").value=s.ntfy_topic;$("s_pause").checked=s.ai_autopause;$("s_key").value="";$("s_key").placeholder=s.has_key?"(saved - leave empty to keep it)":"gsk_...";$("s_code").value="";$("s_code").placeholder=s.has_code?"(saved - leave empty to keep it)":"8 characters from the printer screen"}catch(e){}}
+async function saveSettings(){const m=$("smsg");m.textContent="Saving...";try{const j=await post("/api/settings",{ip:$("s_ip").value,access_code:$("s_code").value,serial:$("s_serial").value,
+ max_gb:$("s_gb").value,allow_controls:$("s_ctl").checked,only_while_printing:$("s_only").checked,ai_enabled:$("s_ai").checked,allow_print_start:$("s_ps").checked,heartbeat_url:$("s_hb").value,notify_events:$("s_ev").checked,groq_key:$("s_key").value,ai_model:$("s_model").value,ai_interval:$("s_int").value,ntfy_topic:$("s_ntfy").value,ai_autopause:$("s_pause").checked});m.textContent=j.ok?"Saved. Reconnecting to the printer...":(j.error||"Failed");if(j.ok){$("s_code").value="";$("s_key").value="";setTimeout(tick,3000)}}catch(e){m.textContent="Request failed"}}
+const u=location.origin;["url","url2","url3"].forEach(i=>{$(i).textContent=u});$("url2").href=u;$("port").textContent=location.port||"80";
+setInterval(()=>{const d=new Date();$("clock").textContent=d.toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"})+" \u2022 "+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})},1000);
+addEventListener("hashchange",route);route();tick();recs();setInterval(tick,2000);setInterval(recs,15000);setInterval(()=>{if(!location.hash||location.hash==="#dashboard")drawTemps()},30000);
+</script></body></html>
