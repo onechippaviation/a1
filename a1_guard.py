@@ -5,7 +5,7 @@
         (folder / name).write_bytes(jpeg)
         self.alert = {"issue": res.get("issue", "Possible print issue"),
                       "note": res.get("note", ""), "time": time.time()}
-        rec.events.add(f"GADGET ALERT: {self.alert['issue']} - {self.alert['note']} (photo {name})")
+        rec.events.add(f"AI ALERT: {self.alert['issue']} - {self.alert['note']} (photo {name})")
 
     def check(self, rec):
         """Run one Gadget inspection now. Returns (answer, error)."""
@@ -67,7 +67,6 @@
   offline mid-print: pushes a phone notification and copies the surrounding video
   into <videos>/incidents/<time>/ where the disk-limit cleanup never touches it.
 """
-import base64
 import csv
 import json
 import os
@@ -83,20 +82,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-GROQ_URL = os.environ.get("A1_GROQ_URL", "https://api.groq.com/openai/v1/chat/completions")
 NTFY_URL = os.environ.get("A1_NTFY_URL", "https://ntfy.sh/")
-DEFAULT_MODEL = "qwen/qwen3.8-27b"
 FAST = bool(os.environ.get("A1_GUARD_FAST"))  # testing only
 VAULT_DELAY = int(os.environ.get("A1_VAULT_DELAY", "480"))
 PAUSE = {"print": {"sequence_id": "0", "command": "pause"}}
-PROMPT = (
-    "You are watching the build plate of a Bambu Lab A1 FDM 3D printer through its camera. "
-    "Decide whether the print looks normal or has a problem: spaghetti or loose stringy filament, "
-    "the print detached or knocked off the bed, a large blob stuck to the nozzle, layer shifting, "
-    "the toolhead colliding with something, smoke, or flames. An empty bed, a finished print, or a "
-    "paused printer is NOT a problem. Reply with ONLY JSON, no other text: "
-    '{"status":"ok" or "problem" or "unclear","confidence":0.0-1.0,"issue":"2-4 word label","note":"one short sentence"}'
-)
 
 
 def notify(cfg, title, msg, urgent=False):
