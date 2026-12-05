@@ -1,63 +1,3 @@
-    def _raise(self, rec, res, jpeg):
-        folder = Path(rec.cfg["folder"])
-        folder.mkdir(parents=True, exist_ok=True)
-        name = f"ALERT_{datetime.now():%Y%m%d_%H%M%S}.jpg"
-        (folder / name).write_bytes(jpeg)
-        self.alert = {"issue": res.get("issue", "Possible print issue"),
-                      "note": res.get("note", ""), "time": time.time()}
-        rec.events.add(f"AI ALERT: {self.alert['issue']} - {self.alert['note']} (photo {name})")
-
-    def check(self, rec):
-        """Run one Gadget inspection now. Returns (answer, error)."""
-        if not rec.cfg.get("gadget_key"):
-            return None, "Save an OctoEverywhere Gadget API key in Settings first."
-        if rec.latest_jpeg is None:
-            return None, "No camera frame yet."
-        jpeg = rec.latest_jpeg
-        try:
-            small = self.small(jpeg)
-            res = self.ask(rec.cfg, small, rec)
-        except RuntimeError as e:
-            self.err = str(e)
-            if "HTTP 429" in self.err or "rate limit" in self.err.lower():
-                self._next = time.time() + 60
-            return None, self.err
-        except urllib.error.URLError as e:
-            self.err = f"Gadget connection error: {e.reason}"
-            return None, self.err
-        except TimeoutError:
-            self.err = "Gadget request timed out after 90 seconds. Check the network and try again."
-            return None, self.err
-        except Exception as e:
-            self.err = f"{type(e).__name__}: {e}"
-            return None, self.err
-        self.err = ""
-        res["time"] = time.time()
-        self.last = res
-        try:
-            self._log_check(rec, res, small)
-        except OSError:
-            pass
-
-        warning = bool(res.get("warning_suggested"))
-        pause = bool(res.get("pause_suggested"))
-        active = warning or pause
-        if active and not self._warning_active:
-            self._raise(rec, res, jpeg)
-        elif not active and self._warning_active:
-            self.alert = None
-            self._pause_requested = False
-            rec.events.add("Gadget no longer detects an active print issue")
-        self._warning_active = active
-
-        if pause and not self._pause_requested and rec.cfg.get("ai_autopause") and rec.cfg.get("allow_controls"):
-            if rec.watcher and rec.watcher.send(PAUSE):
-                self._pause_requested = True
-                rec.events.add("Auto-paused the print because Gadget recommended a pause")
-        if not pause:
-            self._pause_requested = False
-        return res, ""
-
 #!/usr/bin/env python3
 """Guard: OctoEverywhere Gadget frame checks, phone alerts and the incident vault.
 
@@ -322,4 +262,62 @@ class Guard(threading.Thread):
                 "next_interval_minimum": self._minimum_interval,
                 "next_interval_recommended": self._recommended_interval}
 
+    def _raise(self, rec, res, jpeg):
+        folder = Path(rec.cfg["folder"])
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"ALERT_{datetime.now():%Y%m%d_%H%M%S}.jpg"
+        (folder / name).write_bytes(jpeg)
+        self.alert = {"issue": res.get("issue", "Possible print issue"),
+                      "note": res.get("note", ""), "time": time.time()}
+        rec.events.add(f"AI ALERT: {self.alert['issue']} - {self.alert['note']} (photo {name})")
 
+    def check(self, rec):
+        """Run one Gadget inspection now. Returns (answer, error)."""
+        if not rec.cfg.get("gadget_key"):
+            return None, "Save an OctoEverywhere Gadget API key in Settings first."
+        if rec.latest_jpeg is None:
+            return None, "No camera frame yet."
+        jpeg = rec.latest_jpeg
+        try:
+            small = self.small(jpeg)
+            res = self.ask(rec.cfg, small, rec)
+        except RuntimeError as e:
+            self.err = str(e)
+            if "HTTP 429" in self.err or "rate limit" in self.err.lower():
+                self._next = time.time() + 60
+            return None, self.err
+        except urllib.error.URLError as e:
+            self.err = f"Gadget connection error: {e.reason}"
+            return None, self.err
+        except TimeoutError:
+            self.err = "Gadget request timed out after 90 seconds. Check the network and try again."
+            return None, self.err
+        except Exception as e:
+            self.err = f"{type(e).__name__}: {e}"
+            return None, self.err
+        self.err = ""
+        res["time"] = time.time()
+        self.last = res
+        try:
+            self._log_check(rec, res, small)
+        except OSError:
+            pass
+
+        warning = bool(res.get("warning_suggested"))
+        pause = bool(res.get("pause_suggested"))
+        active = warning or pause
+        if active and not self._warning_active:
+            self._raise(rec, res, jpeg)
+        elif not active and self._warning_active:
+            self.alert = None
+            self._pause_requested = False
+            rec.events.add("Gadget no longer detects an active print issue")
+        self._warning_active = active
+
+        if pause and not self._pause_requested and rec.cfg.get("ai_autopause") and rec.cfg.get("allow_controls"):
+            if rec.watcher and rec.watcher.send(PAUSE):
+                self._pause_requested = True
+                rec.events.add("Auto-paused the print because Gadget recommended a pause")
+        if not pause:
+            self._pause_requested = False
+        return res, ""
